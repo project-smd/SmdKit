@@ -11,7 +11,7 @@ jobs:
     name: Coverage
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: swift-wire/setup-swift@v1
       - name: Run tests with coverage
         run: swift test --enable-code-coverage --xunit-output test-results.xml
@@ -34,14 +34,14 @@ jobs:
             -ignore-filename-regex=".build|Tests" \
             > coverage.lcov
       - name: Upload coverage
-        uses: codecov/codecov-action@v6
+        uses: codecov/codecov-action@v7
         with:
           files: coverage.lcov
           fail_ci_if_error: true
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       - name: Upload test results
-        uses: codecov/codecov-action@v6
+        uses: codecov/codecov-action@v7
         if: always()
         with:
           files: test-results.xml
