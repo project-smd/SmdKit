@@ -30,7 +30,7 @@ struct SidecarFileTests {
                 id: "commentary1",
                 type: .commentary,
                 title: "Commentary",
-                participants: [Participant(name: "Tom Baker", role: "The Doctor")]
+                participants: [Participant(name: "Tom Baker", roles: ["The Doctor"])]
             )
         ]
         container.sequences = [
@@ -828,7 +828,9 @@ struct SidecarFileTests {
                 <features>
                     <feature id="commentary1" type="commentary">
                         <title>Commentary</title>
-                        <participant name="Tom Baker" role="The Doctor"/>
+                        <participant name="Tom Baker">
+                            <role>The Doctor</role>
+                        </participant>
                     </feature>
                 </features>
                 <sequence id="parts">
@@ -896,16 +898,16 @@ struct SidecarFileTests {
         #expect(try SidecarFile.data(settingContainer: Self.pyramids.container, in: generated) == generated)
     }
 
-    /// A participant's references are inside it, so setting the container compares them too: a
-    /// participant whose name and role stand but whose references change is written anew, and a
-    /// credit the value drops is gone.
+    /// A participant's roles and references are inside it, so setting the container compares them
+    /// too: a participant whose name and roles stand but whose references change is written anew, one
+    /// given a second role holds both, and a credit the value drops is gone.
     @Test func settingTheContainerChangesItsCreditsAndTheirReferences() throws {
         var episode = Container(
             id: ContainerID("0123456789abcdef")!,
             type: .episode,
             title: Title("Kassa")!,
-            cast: [Participant(name: "Diego Luna", role: "Cassian Andor"), Participant(name: "Kyle Soller")],
-            crew: [Participant(name: "Toby Haynes", role: "Director")],
+            cast: [Participant(name: "Diego Luna", roles: ["Cassian Andor"]), Participant(name: "Kyle Soller")],
+            crew: [Participant(name: "Toby Haynes", roles: ["Director"])],
             sequences: [Sequence(id: "main", items: [.leaf(Entry.Leaf(id: ItemID("feature")!, type: .episode))])]
         )
         let onDisk = try SidecarFile.data(
@@ -915,13 +917,25 @@ struct SidecarFileTests {
         episode.cast = [
             Participant(
                 name: "Diego Luna",
-                role: "Cassian Andor",
+                roles: ["Cassian Andor"],
                 externalRefs: [ExternalRef(provider: .wikidata, value: "Q193668")]
             )
         ]
-        let read = try SidecarFile.sidecar(from: SidecarFile.data(settingContainer: episode, in: onDisk))
+        episode.crew = [Participant(name: "Toby Haynes", roles: ["Director", "Writer"])]
+        let set = try SidecarFile.data(settingContainer: episode, in: onDisk)
+        let read = try SidecarFile.sidecar(from: set)
         #expect(read.container == episode)
         #expect(read.presentations["feature"] == [Presentation(file: "Kassa.mkv")])
+        #expect(
+            String(decoding: set, as: UTF8.self).contains(
+                """
+                        <participant name="Toby Haynes">
+                            <role>Director</role>
+                            <role>Writer</role>
+                        </participant>
+                """
+            )
+        )
     }
 
     @Test func settingTheContainerRemovesAnItemItNoLongerDeclares() throws {

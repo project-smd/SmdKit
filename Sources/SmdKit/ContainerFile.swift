@@ -332,7 +332,7 @@ extension ContainerFile {
     fileprivate static func participantElement(_ participant: Participant) -> XMLElement {
         let element = XMLElement(name: "participant")
         element.set("name", participant.name)
-        element.set("role", participant.role)
+        for role in participant.roles { element.addText("role", role) }
         element.addExternalRefs(participant.externalRefs)
         return element
     }
@@ -396,7 +396,16 @@ extension XMLElement {
 
     fileprivate func participants() throws -> [Participant] {
         try elements(forName: "participant").map {
-            Participant(name: try $0.required("name"), role: $0.attribute("role"), externalRefs: try $0.externalRefs())
+            Participant(name: try $0.required("name"), roles: $0.roles(), externalRefs: try $0.externalRefs())
+        }
+    }
+
+    /// A participant's `<role>` children, in order, each trimmed, an empty one skipped. A `role`
+    /// attribute is not read: the roles are the children, and nothing reads both shapes.
+    fileprivate func roles() -> [String] {
+        elements(forName: "role").compactMap { element in
+            let role = (element.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return role.isEmpty ? nil : role
         }
     }
 

@@ -79,7 +79,7 @@ extension SidecarFile {
         ],
         "cast": ["participant"],
         "crew": ["participant"],
-        "participant": ["externalRef"],
+        "participant": ["role", "externalRef"],
         "alternatives": ["alternative"],
         "alternative": ["title", "outline"],
         "features": ["feature"],
@@ -113,7 +113,12 @@ extension SidecarFile {
             return "\(name)#\(element.attribute("provider") ?? "")=\(element.attribute("value") ?? "")"
         }
         if name == "participant" {
-            return "\(name)#\(element.attribute("name") ?? "")=\(element.attribute("role") ?? "")"
+            // A participant is told from its siblings by its name and its roles, in order; its
+            // references are its children, and are compared when it is merged.
+            let roles = element.elements(forName: "role").map {
+                ($0.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return "\(name)#\(element.attribute("name") ?? "")=\(roles.joined(separator: "\n"))"
         }
         return name
     }
