@@ -126,10 +126,11 @@ proposal lists:
 
 Everything else — titles, `year` (with `inTitle="true"` when the year is part of the name),
 `premiered` (the day it was first broadcast or released, `yyyy-mm-dd`), `typeLabel`, `outline`,
-`listed`, `<cast>` and `<crew>`, `<alternatives default="…">`, `<features>`, `<participant>` with its
-own `<externalRef>`s, `<sequence>`, `<item>`, `optional`, `<extras anchor="…">` — is spelled as the
-sidecar spells it, so writing an `.smd` from one of these is a projection and not a
-translation. Elements with no content are omitted; `listed` is written only when false.
+`listed`, `<cast>` and `<crew>`, `<alternatives default="…">`, `<features>`, `<participant>` with
+its `<role>`s, in the order credited, and its own `<externalRef>`s, `<sequence>`, `<item>`,
+`optional`, `<extras anchor="…">` — is spelled as the sidecar spells it, so writing an `.smd` from
+one of these is a projection and not a translation. Elements with no content are omitted; `listed`
+is written only when false.
 
 A container's parent is not recorded on the container. It is derived: a container is a root
 when no other container's item names it, and its home is the one container whose item does — a
@@ -151,7 +152,9 @@ small.
     <features>
         <feature id="commentary1" type="commentary">
             <title>Commentary — Louise Jameson, John Bennett, Christopher Barry</title>
-            <participant name="Louise Jameson" role="Leela"/>
+            <participant name="Louise Jameson">
+                <role>Leela</role>
+            </participant>
         </feature>
     </features>
     <sequence id="parts">

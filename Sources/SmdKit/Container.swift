@@ -371,18 +371,19 @@ public struct FeatureType: Hashable, Sendable, Codable, RawRepresentable, Custom
     public var description: String { rawValue }
 }
 
-/// A person credited on a container or a feature. The role is what the person is to the programme: a
-/// character for the cast, a job for the crew, as an NFO's `<actor>` has it.
+/// A person credited on a container or a feature. The roles are what the person is to the programme,
+/// in the order credited: the characters played for the cast, the jobs done for the crew. A person
+/// who directed and wrote is one participant with both roles, not two credits.
 public struct Participant: Hashable, Sendable {
     public var name: String
-    public var role: String?
+    public var roles: [String]
     /// Who the person is, where a provider knows them: a name is not an identity, so two credits are
     /// the same person when they share a reference, not when they share a spelling.
     public var externalRefs: [ExternalRef]
 
-    public init(name: String, role: String? = nil, externalRefs: [ExternalRef] = []) {
+    public init(name: String, roles: [String] = [], externalRefs: [ExternalRef] = []) {
         self.name = name
-        self.role = role
+        self.roles = roles
         self.externalRefs = externalRefs
     }
 }

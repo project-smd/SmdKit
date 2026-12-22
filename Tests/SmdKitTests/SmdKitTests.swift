@@ -34,8 +34,8 @@ struct SmdKitTests {
                 type: .commentary,
                 title: "Commentary — Louise Jameson, John Bennett, Christopher Barry",
                 participants: [
-                    Participant(name: "Louise Jameson", role: "Leela"),
-                    Participant(name: "Christopher Barry", role: "Director"),
+                    Participant(name: "Louise Jameson", roles: ["Leela"]),
+                    Participant(name: "Christopher Barry", roles: ["Director"]),
                 ]
             ),
             Feature(id: "music1", type: .isolatedMusic),
@@ -288,7 +288,7 @@ struct SmdKitTests {
         }
         #expect(throws: ContainerFileError.missingAttribute(element: "participant", attribute: "name")) {
             try read(
-                #"<container format="1" id="\#(id)" type="episode"><title>x</title><cast><participant role="Leela"/></cast></container>"#
+                #"<container format="1" id="\#(id)" type="episode"><title>x</title><cast><participant><role>Leela</role></participant></cast></container>"#
             )
         }
         #expect(throws: ContainerFileError.invalidValue(element: "item", attribute: "container", value: "\(other)")) {
@@ -386,12 +386,12 @@ struct SmdKitTests {
             cast: [
                 Participant(
                     name: "Diego Luna",
-                    role: "Cassian Andor",
+                    roles: ["Cassian Andor"],
                     externalRefs: [ExternalRef(provider: .wikidata, value: "Q193668")]
                 ),
                 Participant(name: "Kyle Soller"),
             ],
-            crew: [Participant(name: "Toby Haynes", role: "Director")],
+            crew: [Participant(name: "Toby Haynes", roles: ["Director"])],
             externalRefs: [ExternalRef(provider: .wikidata, value: "Q118877501")],
             sequences: [Sequence(id: "main", items: [.leaf(Entry.Leaf(id: item("feature"), type: .episode))])]
         )
@@ -403,13 +403,16 @@ struct SmdKitTests {
                 <outline>A man looks for his sister.</outline>
                 <externalRef provider="wikidata" value="Q118877501"/>
                 <cast>
-                    <participant name="Diego Luna" role="Cassian Andor">
+                    <participant name="Diego Luna">
+                        <role>Cassian Andor</role>
                         <externalRef provider="wikidata" value="Q193668"/>
                     </participant>
                     <participant name="Kyle Soller"/>
                 </cast>
                 <crew>
-                    <participant name="Toby Haynes" role="Director"/>
+                    <participant name="Toby Haynes">
+                        <role>Director</role>
+                    </participant>
                 </crew>
                 <sequence id="main">
                     <item type="episode" id="feature"/>
@@ -434,7 +437,7 @@ struct SmdKitTests {
         var serial = Container(type: .serial, title: title("Pyramids of Mars"))
         let tom = Participant(
             name: "Tom Baker",
-            role: "The Doctor",
+            roles: ["The Doctor"],
             externalRefs: [
                 ExternalRef(provider: .wikidata, value: "Q210061"), ExternalRef(provider: .tmdb, value: "18066"),
             ]
@@ -444,7 +447,8 @@ struct SmdKitTests {
         #expect(
             String(decoding: data, as: UTF8.self).contains(
                 """
-                <participant name="Tom Baker" role="The Doctor">
+                <participant name="Tom Baker">
+                                <role>The Doctor</role>
                                 <externalRef provider="wikidata" value="Q210061"/>
                                 <externalRef provider="tmdb" value="18066"/>
                             </participant>
@@ -452,6 +456,39 @@ struct SmdKitTests {
             )
         )
         #expect(try ContainerFile.container(from: data).features.first?.participants == [tom])
+    }
+
+    @Test func aParticipantsRolesAreWrittenInOrder() throws {
+        // Each role a <role> of its own, in the order credited, before the references; and a role
+        // attribute, the shape before roles were children, is not read.
+        let duffer = Participant(
+            name: "Matt Duffer",
+            roles: ["Director", "Writer"],
+            externalRefs: [ExternalRef(provider: .wikidata, value: "Q28830394")]
+        )
+        let episode = Container(type: .episode, title: title("The Bite"), crew: [duffer])
+        let data = ContainerFile.data(for: episode)
+        #expect(
+            String(decoding: data, as: UTF8.self).contains(
+                """
+                    <crew>
+                        <participant name="Matt Duffer">
+                            <role>Director</role>
+                            <role>Writer</role>
+                            <externalRef provider="wikidata" value="Q28830394"/>
+                        </participant>
+                    </crew>
+                """
+            )
+        )
+        #expect(try ContainerFile.container(from: data).crew == [duffer])
+
+        let id = ContainerID("0123456789abcdef")!
+        let leftover = Data(
+            #"<container format="1" id="\#(id)" type="episode"><title>x</title><crew><participant name="Toby Haynes" role="Director"/></crew></container>"#
+                .utf8
+        )
+        #expect(try ContainerFile.container(from: leftover).crew == [Participant(name: "Toby Haynes")])
     }
 
     @Test func calendarDatesAreCheckedEverywhere() throws {
@@ -483,12 +520,12 @@ struct SmdKitTests {
     @Test func aContainerCarriesItsCredits() {
         let luna = Participant(
             name: "Diego Luna",
-            role: "Cassian Andor",
+            roles: ["Cassian Andor"],
             externalRefs: [ExternalRef(provider: .wikidata, value: "Q193668")]
         )
         let haynes = Participant(
             name: "Toby Haynes",
-            role: "Director",
+            roles: ["Director"],
             externalRefs: [ExternalRef(provider: .wikidata, value: "Q7811842")]
         )
         let episode = Container(
@@ -502,6 +539,20 @@ struct SmdKitTests {
         #expect(episode.cast == [luna])
         #expect(episode.crew == [haynes])
         #expect(Container(type: .movie, title: title("T")).premiered == nil)
+    }
+
+    @Test func aParticipantMayHaveSeveralRoles() {
+        // One person who directed and wrote is one participant holding both jobs, in the order
+        // credited; a participant with no role holds none.
+        let duffer = Participant(
+            name: "Matt Duffer",
+            roles: ["Director", "Writer"],
+            externalRefs: [ExternalRef(provider: .wikidata, value: "Q28830394")]
+        )
+        let episode = Container(type: .episode, title: title("The Bite"), crew: [duffer])
+        #expect(episode.crew.count == 1)
+        #expect(episode.crew.first?.roles == ["Director", "Writer"])
+        #expect(Participant(name: "Kyle Soller").roles.isEmpty)
     }
 
     @Test func containerIDsAreCheckedEverywhere() throws {
@@ -672,7 +723,7 @@ struct SmdKitTests {
             externalRefs: [ExternalRef(provider: .tvdb, value: bad)]
         )
         container.alternatives = [Alternative(id: bad, sequence: bad, title: bad)]
-        container.features = [Feature(id: bad, type: .commentary, participants: [Participant(name: bad, role: bad)])]
+        container.features = [Feature(id: bad, type: .commentary, participants: [Participant(name: bad, roles: [bad])])]
         container.sequences = [
             Sequence(id: bad, items: [.leaf(Entry.Leaf(id: item("p1"), type: .episode, title: bad, outline: "\u{1}"))])
         ]
@@ -684,7 +735,7 @@ struct SmdKitTests {
         #expect(read.typeLabel == "ab")
         #expect(read.externalRefs == [ExternalRef(provider: .tvdb, value: "ab")])
         #expect(read.alternatives == [Alternative(id: "ab", sequence: "ab", title: "ab")])
-        #expect(read.features.first?.participants == [Participant(name: "ab", role: "ab")])
+        #expect(read.features.first?.participants == [Participant(name: "ab", roles: ["ab"])])
         #expect(read.sequences.first?.id == "ab")
         #expect(
             read.sequences.first?.items == [.leaf(Entry.Leaf(id: item("p1"), type: .episode, title: "ab"))],
@@ -704,7 +755,13 @@ struct SmdKitTests {
                 items: [.leaf(Entry.Leaf(id: item("e1"), type: .episode, title: "x", outline: ""))]
             )
         ]
-        container.features = [Feature(id: "a\nb", type: .commentary)]
+        container.features = [
+            Feature(
+                id: "a\nb",
+                type: .commentary,
+                participants: [Participant(name: "p", roles: ["Director", "", " ", " Writer "])]
+            )
+        ]
         let read = try ContainerFile.container(from: ContainerFile.data(for: container))
         #expect(
             read.outline == "one\ntwo\nthree",
@@ -719,6 +776,10 @@ struct SmdKitTests {
             "a tab in an attribute reads as a space, and a carriage return and line feed as one"
         )
         #expect(read.features.first?.id == "a b", "and so does a line feed")
+        #expect(
+            read.features.first?.participants.first?.roles == ["Director", "Writer"],
+            "an empty role is left out, and a role is trimmed"
+        )
     }
 
     @Test func textIsTrimmedOnRead() throws {
